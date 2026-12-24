@@ -7,3 +7,14 @@
 !/README.md
 !/RULES.md
 !/LICENSE
+!/bridge.py
+!/server.py
+!/test_bridge.py
+!/test_mcp.py
+!/agent.cmd
+!/setup.cmd
+!/CONNECT.md
+!/assets/
+!/assets/cover.png
+!/assets/demo.gif
+!/assets/logo.png

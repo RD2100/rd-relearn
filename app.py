@@ -12,14 +12,23 @@ SAMPLE = "当给客户演示时，只用样例订单"
 
 
 class App:
-    def __init__(self, root, book):
+    def __init__(self, root, book, shared=False):
         self.book = book
-        root.title("rd-relearn   /   本地记忆")
+        root.title("rd-relearn   /   " + ("Agent 审核" if shared else "个人规则本"))
+        style = ttk.Style()
+        style.theme_use("clam")
+        style.configure(".", font=("Microsoft YaHei UI", 10), background="#F4F6F3", foreground="#172F2F")
+        style.configure("Treeview", rowheight=32, fieldbackground="white", background="white")
+        style.configure("Treeview.Heading", background="#E0E9E5", padding=5)
+        style.map("Treeview", background=[("selected", "#176852")], foreground=[("selected", "white")])
+        style.configure("TButton", padding=(7, 5))
+        style.configure("Primary.TButton", background="#125F4C", foreground="white")
+        style.map("Primary.TButton", background=[("active", "#104636")])
         root.minsize(800, 500)
         frame = ttk.Frame(root, padding=18)
         frame.pack(fill="both", expand=True)
-        ttk.Label(frame, text="哪些经验，下次还要用？", font=("", 17, "bold")).pack(anchor="w")
-        ttk.Label(frame, text="只输入脱敏规则。内容以明文保存在本机。项目名是分组标签，请记住它。").pack(anchor="w", pady=6)
+        ttk.Label(frame, text="Agent   /   先审后用" if shared else "哪些经验，下次还要用？", font=("Microsoft YaHei UI", 17, "bold")).pack(anchor="w")
+        ttk.Label(frame, text="批准后，连接此副本的助手可以查询，云端助手可能上传内容。只用公开短句。" if shared else "个人规则本  ·  仅本地明文保存。Agent 接口无法查询这里的记录。").pack(anchor="w", pady=6)
 
         def bar():
             box = ttk.Frame(frame)
@@ -33,8 +42,12 @@ class App:
             return var
 
         top = bar()
-        self.project = entry(top, "项目", 16, "示例小店")
-        self.state = tk.StringVar(value="生效中")
+        if shared:
+            self.project = tk.StringVar(value="Agent")
+            ttk.Label(top, text="共享规则").pack(side="left")
+        else:
+            self.project = entry(top, "项目", 16, "示例小店")
+        self.state = tk.StringVar(value="待确认" if shared else "生效中")
         ttk.Combobox(top, values=list(STATES), textvariable=self.state,
                      state="readonly", width=9).pack(side="left", padx=6)
         self.query = entry(top, "查找", 18)
@@ -42,7 +55,7 @@ class App:
         line = bar()
         self.rule = entry(line, "经验", 39, SAMPLE)
         self.until = entry(line, "停用日", 12)
-        ttk.Button(line, text="提取草稿", command=self.add).pack(side="left")
+        ttk.Button(line, text="提取草稿", style="Primary.TButton", command=self.add).pack(side="left")
         ttk.Label(frame, text="格式为「当场景时，做法」。同项目同场景只保留一条生效规则。停用日可留空，或填 YYYY-MM-DD。").pack(anchor="w")
         body = bar()
         self.tree = ttk.Treeview(body, show="headings", selectmode="browse",
@@ -61,11 +74,13 @@ class App:
         self.buttons = {}
         for op, title in (("approve", "确认生效"), ("good", "这次有用"), ("bad", "无效并停用"),
                           ("stop", "停用"), ("delete", "删除记录")):
-            btn = ttk.Button(bottom, text=title, command=lambda k=op: self.apply(k))
+            btn = ttk.Button(bottom, text=title, style="Primary.TButton" if op == "approve" else "TButton", command=lambda k=op: self.apply(k))
             btn.pack(side="left", padx=3)
             self.buttons[op] = btn
         for var in (self.project, self.state, self.query):
             var.trace_add("write", self.refresh)
+        self.hint = tk.StringVar()
+        ttk.Label(frame, textvariable=self.hint, foreground="#415951").pack(anchor="w", pady=5)
         self.refresh()
 
     def refresh(self, *_):
@@ -82,6 +97,9 @@ class App:
             self.visible[key] = r
             self.tree.insert("", "end", iid=key, values=(r["scene"], r["action"],
                              r["until_day"] or "未设置", f"{r['good']} / {r['bad']}"))
+
+        self.hint.set(f"{self.state.get()}  ·  {len(self.visible)} 条    " +
+                      ("选中一条查看全文并操作。" if self.visible else "没有匹配记录。可提取示例，或在助手提交后点刷新。"))
 
     def show(self, *_):
         picked = self.tree.selection()
@@ -130,19 +148,26 @@ class App:
         self.refresh()
 
 
-if __name__ == "__main__":
+def launch(path=None, shared=False):
     root = tk.Tk()
     try:
         base = Path(os.environ["LOCALAPPDATA"]) if os.name == "nt" else Path.home() / ".local/share"
         folder = base / "rd-relearn"
-        folder.mkdir(parents=True, exist_ok=True, mode=0o700)
-        memory = Memory(folder / "rules.sqlite3")
+        if path is None:
+            folder.mkdir(parents=True, exist_ok=True, mode=0o700)
+            path = folder / "rules.sqlite3"
+        memory = Memory(path)
         def failure(*_):
             messagebox.showerror("操作异常", "请重新打开应用核对结果。请勿删除数据库。")
             root.destroy()
         root.report_callback_exception = failure
-        App(root, memory)
+        App(root, memory, shared)
         root.mainloop()
         memory.db.close()
     except (OSError, KeyError, sqlite3.Error):
         messagebox.showerror("无法打开", "本地存储不可用。请检查权限、磁盘空间或其他窗口。")
+        raise SystemExit(1)
+
+
+if __name__ == "__main__":
+    launch()
