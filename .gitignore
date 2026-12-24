@@ -1,0 +1,9 @@
+*
+!/.gitignore
+!/memory.py
+!/app.py
+!/start.cmd
+!/test_memory.py
+!/README.md
+!/RULES.md
+!/LICENSE
