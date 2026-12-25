@@ -15,12 +15,13 @@ PROJECT = "Agent"
 ROOT = Path(__file__).resolve().parent
 
 
-def notebook():
+def notebook(*, create=True):
     # Deliberately do not open the personal notebook, even for migration.
     parent = Path(os.environ["LOCALAPPDATA"]) if os.name == "nt" else Path.home() / ".local/share"
     key = hashlib.sha256(os.fsencode(os.path.normcase(str(ROOT)))).hexdigest()
     folder = parent / "rd-relearn" / "agent" / key
-    folder.mkdir(parents=True, exist_ok=True, mode=0o700)
+    if create:
+        folder.mkdir(parents=True, exist_ok=True, mode=0o700)
     return folder / "shared.sqlite3"
 
 
